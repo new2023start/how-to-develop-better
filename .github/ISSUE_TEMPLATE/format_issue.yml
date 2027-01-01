@@ -1,0 +1,36 @@
+name: 格式 / 事实错误
+description: 条目格式不合规、来源查不到、章节数字对不上、正文事实错误
+title: "[修正] "
+labels: ["fix"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: 位置
+      placeholder: 例：book/03-不要瞎读书.md 第 7 条
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 问题类型
+      options:
+        - 格式不合规（字段缺失 / 标题层级 / 枚举越界）
+        - 来源查不到或疑似编造
+        - 章节条数与 README 不一致
+        - 内容事实错误
+        - 链接 / 锚点失效
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 详情
+      description: 现状是什么、应该是什么；来源问题请给出可查出处
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: 复现 / 验证方式
+      description: 跑了什么命令、看到什么输出
