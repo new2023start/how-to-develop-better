@@ -1,0 +1,28 @@
+name: check
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  structure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 结构与口径校验（字段/枚举/编号/重复/链接/条数）
+        run: python scripts/check.py
+
+      - name: README 条数同步校验
+        run: python scripts/sync_readme.py --check
+
+      - name: 检索页与索引可重建
+        run: |
+          python scripts/build_index.py --out /tmp/index.html
+          test -s /tmp/index.html

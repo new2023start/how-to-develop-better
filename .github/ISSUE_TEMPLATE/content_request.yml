@@ -1,0 +1,59 @@
+name: 新条目 / 内容建议
+description: 想加一条新建议、给已有条目补来源、或提一条内容建议
+title: "[内容] "
+labels: ["content"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提 Issue 前先看 CONTRIBUTING.md 的条目格式。本书定位是「备选单」，加条目请说明**这条为什么值得进书**。
+  - type: dropdown
+    id: chapter
+    attributes:
+      label: 属于哪一节
+      options:
+        - 1 不要瞎学
+        - 2 不要瞎忙
+        - 3 不要瞎读书
+        - 4 不要瞎思考
+        - 5 不要瞎决策
+        - 6 不要瞎记录
+        - 7 不要瞎努力
+        - 8 不要瞎防御
+        - 9 不要瞎求助
+        - 10 不要瞎 AI
+        - 11 不要瞎健康
+        - 12 不要瞎持续
+        - 跨节 / 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: title
+    attributes:
+      label: 条目标题
+      description: 动词开头的一句话标题
+      placeholder: 例：别用「读完了」当学会了
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 来源
+      description: 作者 (年份). 标题. 期刊/出版社. —— 查不到原文就标 B 或 C 级
+      placeholder: Roediger & Karpicke (2006). Test-enhanced learning.
+    validations:
+      required: true
+  - type: dropdown
+    id: grade
+    attributes:
+      label: 证据等级
+      options: [A, B, C]
+    validations:
+      required: true
+  - type: textarea
+    id: body
+    attributes:
+      label: 成本 / 说人话 / 收益 / 备注
+      description: 四行，参照书里已有条目的写法
+    validations:
+      required: true
