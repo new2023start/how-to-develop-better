@@ -211,8 +211,11 @@ def check_readme_counts(actual_total: int, per_chapter: dict):
     text = read(p)
     if not re.search(r"\b%d\s*条总\b" % actual_total, text) and not re.search(r"%d\s*条" % actual_total, text):
         err(f"C7 README 声明的总条数与实际 {actual_total} 条不一致（README 里找不到 “{actual_total} 条”）")
-    m = re.search(r"\|\s*(\d+)\s*\|\s*不要瞎\S+\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|", text)
-    table = re.findall(r"\|\s*(\d+)\s*\|\s*(不要瞎\S+)\s*\|\s*([^|]*?)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|", text)
+    table = re.findall(r"\|\s*(\d+)\s*\|\s*(不要瞎[^|]+?)\s*\|\s*([^|]*?)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|", text)
+    listed = {"%02d" % int(row[0]) for row in table}
+    missing = sorted(set(per_chapter) - listed)
+    if missing:
+        err(f"C7 README 目录表缺少章节或未正确解析: {', '.join(missing)}")
     for num, cname, _desc, cur, gap in table:
         ch = "%02d" % int(num)
         if ch in per_chapter and per_chapter[ch] != int(cur):

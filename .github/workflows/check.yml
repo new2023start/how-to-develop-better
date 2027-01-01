@@ -26,3 +26,6 @@ jobs:
         run: |
           python scripts/build_index.py --out /tmp/index.html
           test -s /tmp/index.html
+
+      - name: 生成物与正文同步
+        run: python scripts/build_index.py --check

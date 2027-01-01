@@ -35,6 +35,7 @@ h1 { font-size: 20pt; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 2
 h2 { font-size: 14pt; margin: 20px 0 8px; color: #2b6cb0; }
 h3 { font-size: 12pt; margin: 14px 0 6px; }
 h4 { font-size: 11pt; margin: 12px 0 5px; color: #33415c; }
+h4 { break-after: avoid-page; }
 p { margin: 6px 0; }
 ul, ol { margin: 6px 0 8px 20px; padding: 0; }
 li { margin: 3px 0; }
@@ -88,6 +89,13 @@ def md_to_html(md):
                 code, in_code = [], False
             else:
                 in_code = True
+            i += 1
+            continue
+        if re.match(r'^\s*<a id="[^"]+"></a>\s*$', line):
+            out.append(line.strip())
+            i += 1
+            continue
+        if re.match(r"^\s*<!--.*-->\s*$", line):
             i += 1
             continue
         if in_code:
@@ -155,10 +163,14 @@ def md_to_html(md):
 
 def build_html():
     files = sorted(f for f in os.listdir(BOOK) if re.match(r"^\d\d-.*\.md$", f))
+    total = 0
+    for f in files:
+        with io.open(os.path.join(BOOK, f), encoding="utf-8") as fh:
+            total += sum(1 for line in fh if re.match(r"^####\s+\d+\.\s+", line))
     parts = ["<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">",
              "<title>循证个人发展指南</title><style>%s</style></head><body>" % CSS,
              "<div class=\"cover\"><h1>循证个人发展指南</h1>",
-             "<p>How to Develop Better · 全书 164 条</p>",
+             "<p>How to Develop Better · 全书 %d 条</p>" % total,
              "<p>离线导出本 · 由 scripts/build_pdf.py 生成</p></div>",
              "<div class=\"pagebreak\"></div>",
              "<h2>目录</h2><div class=\"toc\">"]
@@ -215,11 +227,16 @@ def main() -> int:
     if not browser:
         print("没找到 Edge/Chrome，无法生成 PDF。先用 --keep-html 看 HTML 版。")
         return 1
+    if os.path.exists(args.out):
+        os.remove(args.out)
     url = "file:///" + html_path.replace("\\", "/")
     cmd = [browser, "--headless=new", "--disable-gpu", "--no-sandbox",
            "--no-pdf-header-footer", "--print-to-pdf=%s" % args.out, url]
     try:
-        subprocess.run(cmd, timeout=180, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        result = subprocess.run(cmd, timeout=180, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode != 0:
+            print("浏览器打印失败，退出码 %d；HTML 已在 %s" % (result.returncode, html_path))
+            return 1
     except Exception as e:
         print("浏览器打印失败：%s" % e)
         return 1

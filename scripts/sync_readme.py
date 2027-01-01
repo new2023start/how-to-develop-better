@@ -45,7 +45,7 @@ def build_progress(cnt):
 def build_table(cnt):
     with io.open(README, encoding="utf-8") as fh:
         text = fh.read()
-    rows = re.findall(r"^\|\s*(\d+)\s*\|\s*(不要瞎[^\s|]+)\s*\|([^|]*)\|.*$", text, re.M)
+    rows = re.findall(r"^\|\s*(\d+)\s*\|\s*(不要瞎[^|]+?)\s*\|([^|]*)\|.*$", text, re.M)
     out = []
     for num, name, desc in rows:
         ch = "%02d" % int(num)
@@ -75,10 +75,14 @@ def main() -> int:
         text,
         flags=re.S,
     )
+    total = sum(cnt.values())
+    new_text = re.sub(r"\d+ 条不必通读", "%d 条不必通读" % total, new_text)
+    new_text = re.sub(r"\*\*Q：\d+ 条我读不完", "**Q：%d 条我读不完" % total, new_text)
+    new_text = re.sub(r"(\| v1\.0 \| )\d+( 条成书)", r"\g<1>%d\g<2>" % total, new_text)
     lines = new_text.split("\n")
     for i, line in enumerate(lines):
         if re.match(r"^\|\s*\d+\s*\|\s*不要瞎", line):
-            m = re.match(r"^\|\s*(\d+)\s*\|\s*(不要瞎[^\s|]+)\s*\|(.*?)\|.*$", line)
+            m = re.match(r"^\|\s*(\d+)\s*\|\s*(不要瞎[^|]+?)\s*\|(.*?)\|.*$", line)
             if not m:
                 continue
             ch = "%02d" % int(m.group(1))

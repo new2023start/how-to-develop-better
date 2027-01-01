@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import io
 import json
 import os
@@ -129,7 +130,8 @@ def build_index_html(entries):
             "href": "../book/%02d-%s.md#%s" % (int(e["ch"]), e["chapter"], e["id"]),
         })
     chapters = sorted({e["chapter"] for e in entries})
-    payload = json.dumps({"entries": data, "chapters": chapters}, ensure_ascii=False)
+    chapters = sorted({(e["ch"], e["chapter"]) for e in entries})
+    payload = json.dumps({"entries": data}, ensure_ascii=False).replace("</", "<\\/")
     css = """
 :root{--bg:#0f1115;--card:#171a21;--fg:#e8eaf0;--mut:#9aa3b2;--acc:#6aa9ff;--A:#57d9a3;--B:#e2b04a;--C:#e2757a;--line:#242833}
 *{box-sizing:border-box}
@@ -156,30 +158,34 @@ a{color:var(--acc)}
 const D=DATA;const $=s=>document.querySelector(s);
 function render(){
  const q=$('#q').value.trim().toLowerCase();
- const ch=$('#ch').value, gr=$('#gr').value, gn=$('#gn').value, sc=$('#sc').value;
+ const ch=$('#ch').value, gr=$('#gr').value, gn=$('#gn').value, cm=$('#cm').value, sc=$('#sc').value;
+ const moneyRank={'0':0,'少':1,'中':2,'多':3};
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let list=D.entries.filter(e=>{
   if(ch&&e.ch!==ch)return false;
   if(gr&&e.grade!==gr)return false;
   if(gn&&(e.tags['收益']||'')!==gn)return false;
+  if(cm&&(e.tags['钱']||'')!==cm)return false;
   if(q){const s=(e.title+e.cost+e.plain+e.gain+e.src+e.note+e.chapter).toLowerCase();if(!s.includes(q))return false;}
   return true;});
  if(sc==='score')list.sort((a,b)=>b.score-a.score);
- if(sc==='cheap')list.sort((a,b)=>(a.tags['钱']||'9').localeCompare(b.tags['钱']||'9'));
+ if(sc==='cheap')list.sort((a,b)=>(moneyRank[a.tags['钱']]??9)-(moneyRank[b.tags['钱']]??9));
  $('#n').textContent=list.length+' 条命中 / 共 '+D.entries.length+' 条';
  $('#g').innerHTML=list.map(e=>`<article class="card">
-  <h3><a href="${e.href}">${e.num}. ${e.title}</a></h3>
-  <div class="meta">第 ${e.ch} 节 ${e.chapter} · <span class="tag g${e.grade}">${e.grade}</span>${e.tags['收益']?`<span class="tag">收益 ${e.tags['收益']}</span>`:''}<span class="tag">${e.tags['钱']?=='0'?'不花钱':e.tags['钱']}</span><span class="tag">${e.tags['时间']||''}</span><span class="tag">毅力 ${e.tags['毅力']||''}</span></div>
-  <div class="row"><b>成本</b>${e.cost}</div>
-  <div class="row"><b>说人话</b>${e.plain}</div>
-  <div class="row"><b>收益</b>${e.gain}</div>
-  <div class="row"><b>来源</b>${e.src}</div>
-  <div class="row"><b>备注</b>${e.note}</div>
+  <h3><a href="${e.href}">${e.num}. ${esc(e.title)}</a></h3>
+  <div class="meta">第 ${e.ch} 节 ${esc(e.chapter)} · <span class="tag g${e.grade}">${e.grade}</span>${e.tags['收益']?`<span class="tag">收益 ${e.tags['收益']}</span>`:''}<span class="tag">${e.tags['钱']==='0'?'不花钱':e.tags['钱']}</span><span class="tag">${e.tags['时间']||''}</span><span class="tag">毅力 ${e.tags['毅力']||''}</span></div>
+  <div class="row"><b>成本</b>${esc(e.cost)}</div>
+  <div class="row"><b>说人话</b>${esc(e.plain)}</div>
+  <div class="row"><b>收益</b>${esc(e.gain)}</div>
+  <div class="row"><b>来源</b>${esc(e.src)}</div>
+  <div class="row"><b>备注</b>${esc(e.note)}</div>
  </article>`).join('')||'<p class="meta">没有命中的条目</p>';
 }
-['q','ch','gr','gn','sc'].forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',render);el.addEventListener('change',render);});
+['q','ch','gr','gn','cm','sc'].forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',render);el.addEventListener('change',render);});
 render();
 """
-    chapters_opt = "".join('<option value="%s">%s</option>' % (c, c) for c in chapters)
+    chapters_opt = "".join('<option value="%s">%s</option>' % (
+        html_lib.escape(ch, quote=True), html_lib.escape(name)) for ch, name in chapters)
     return """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -193,6 +199,7 @@ render();
   <select id="ch"><option value="">全部章节</option>%s</select>
   <select id="gr"><option value="">全部证据等级</option><option>A</option><option>B</option><option>C</option></select>
   <select id="gn"><option value="">全部收益</option><option>大</option><option>中</option><option>小</option></select>
+  <select id="cm"><option value="">全部金钱成本</option><option value="0">0</option><option>少</option><option>中</option><option>多</option></select>
   <select id="sc"><option value="score">按性价比排</option><option value="cheap">按花钱排</option></select>
  </div>
 </header>
@@ -221,7 +228,7 @@ def build_book_readme(entries, by_ch):
         f = e["fields"]
         lines.append("| %s | %s | [%d. %s](%02d-%s.md#%s) | %s | %s | %s |" % (
             ch, e["chapter"], e["num"], e["title"], int(ch), e["chapter"], e["id"],
-            f.get("说人话", "")[:60], cost_text(e["tags"]), e["grade"]))
+            f.get("说人话", ""), cost_text(e["tags"]), e["grade"]))
     lines += ["", "## 全书 %d 条都去哪了" % total, "",
               "| # | 节 | 条数 | 章节 |", "|---|---|---|---|"]
     for ch in sorted(by_ch):
@@ -239,7 +246,7 @@ def build_book_readme(entries, by_ch):
 def build_speed_table(ch, entries):
     rows = ["", GEN_BEGIN, "",
             "## 本章速览", "",
-            "> 按性价比排序（成本低、收益高在前）。完整 %d 条在下方，编号即阅读顺序。" % len(entries), "",
+            "> 启发式性价比排序：收益与证据加分，钱 / 时间 / 毅力减分；不是精确 ROI。完整 %d 条在下方，编号即阅读顺序。" % len(entries), "",
             "| # | 条目 | 收益 | 成本 | 证据 |", "|---|---|---|---|---|"]
     for e in sorted(entries, key=lambda x: -x["score"]):
         rows.append("| %d | [%s](#%s) | %s | %s | %s |" % (
@@ -273,7 +280,8 @@ def linkify(text, chapter_files_map):
 def inject(path, entries, chapter_files_map, apply_changes):
     text = read(path)
     # 1) 移除旧的生成块
-    text = re.sub(re.escape(GEN_BEGIN) + r".*?" + re.escape(GEN_END), "", text, flags=re.S)
+    text = re.sub(r"\n*" + re.escape(GEN_BEGIN) + r".*?" + re.escape(GEN_END) + r"\n*",
+                  "\n\n", text, flags=re.S)
     # 2) 移除旧锚点
     text = re.sub(r'<a id="c\d\d-\d\d"></a>\n?', "", text)
     # 3) 交叉引用链接化（只处理 备注 行，避免动链接）
@@ -328,12 +336,14 @@ def main() -> int:
         by_ch.setdefault(os.path.basename(p)[:2], []).extend(entries)
         all_entries.extend(entries)
 
+    stale = False
+
     # 1) 检索页
     html = build_index_html(all_entries)
     if args.check:
         if not os.path.exists(args.out) or read(args.out) != html:
             print("docs/index.html 不是最新，跑 python scripts/build_index.py")
-            return 1
+            stale = True
     else:
         write(args.out, html)
 
@@ -343,7 +353,7 @@ def main() -> int:
     if args.check:
         if not os.path.exists(readme_path) or read(readme_path) != readme:
             print("book/README.md 不是最新，跑 python scripts/build_index.py")
-            return 1
+            stale = True
     elif not args.no_inject:
         write(readme_path, readme)
 
@@ -351,7 +361,15 @@ def main() -> int:
     if not args.no_inject:
         for p in files:
             _t, entries, _l = parse(p)
-            inject(p, entries, chapter_files_map, apply_changes=not args.check)
+            changed = inject(p, entries, chapter_files_map, apply_changes=not args.check)
+            if args.check and changed:
+                print("%s 的速览 / 锚点 / 交叉链接不是最新" % os.path.relpath(p, ROOT))
+                stale = True
+
+    if args.check:
+        if not stale:
+            print("检索页、只读入口与各章生成块均已最新 ✅")
+        return 1 if stale else 0
 
     if not args.check:
         extra = "（未注入章节）" if args.no_inject else "，各章速览表 + 锚点 + 交叉引用链接"
